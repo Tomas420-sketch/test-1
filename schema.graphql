@@ -1,0 +1,30 @@
+"""
+Một địa chỉ ví/holder trên 1 chain cụ thể.
+id = "<chainId>-<address>" để tách biệt số dư giữa các chain khác nhau.
+"""
+type Account {
+  id: ID!
+  chainId: Int!
+  address: String!
+  balance: BigInt!
+  firstSeenAt: BigInt!          # unix timestamp giao dịch đầu tiên
+  lastActivityAt: BigInt!       # unix timestamp giao dịch gần nhất
+  transferCount: Int!           # tổng số lần xuất hiện trong Transfer (in + out)
+  transfersIn: [Transfer!]! @derivedFrom(field: "to")
+  transfersOut: [Transfer!]! @derivedFrom(field: "from")
+}
+
+"""
+Một sự kiện Transfer đã decode, fact quan sát trực tiếp on-chain.
+"""
+type Transfer {
+  id: ID!                       # "<chainId>-<txHash>-<logIndex>"
+  chainId: Int!
+  from: Account!
+  to: Account!
+  value: BigInt!
+  blockNumber: Int!
+  timestamp: BigInt!
+  txHash: String!
+  logIndex: Int!
+}

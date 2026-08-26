@@ -1,0 +1,58 @@
+name: wallettrack-indexer
+description: Multi-chain USDC Transfer indexer for Wallet Tracker (Ledgerline)
+ecosystem: evm
+
+# Mặc định HyperSync KHÔNG trả field transaction.hash (tiết kiệm băng
+# thông) — nhưng EventHandlers.ts cần txHash để ghi fact Transfer (id +
+# field txHash trong schema.graphql). Phát hiện thật lúc chạy thử
+# 26/08/2026: thiếu dòng này gây lỗi "Cannot read properties of undefined
+# (reading 'hash')" ngay ở event đầu tiên.
+field_selection:
+  transaction_fields:
+    - hash
+
+# Dùng USDC thật (đã verify địa chỉ qua Etherscan/BscScan/BaseScan) thay vì
+# token tự deploy — có dữ liệu Transfer THẬT ngay khi index xong, không cần
+# chờ deploy contract riêng. Khi bạn có token riêng, đổi address ở đây.
+contracts:
+  - name: ERC20Token
+    handler: src/EventHandlers.ts
+    events:
+      - event: "Transfer(address indexed from, address indexed to, uint256 value)"
+
+# Cửa sổ retention thống nhất: 90 ngày gần nhất, cho cả browse lịch sử ví
+# lẫn metric engine (quyết định chốt trong phiên làm việc 25/08/2026).
+# start_block mỗi chain = tip xác minh qua eth_blockNumber (RPC công khai,
+# không đoán) trừ đi số block ước tính của 90 ngày theo block time trung
+# bình từng chain. Đây là điểm bắt đầu BACKFILL 1 lần — sau khi đuổi kịp
+# tip, indexer tự bám block mới liên tục, không cần sửa lại số này định kỳ.
+networks:
+  # Ethereum mainnet — USDC (Circle) — block time ~12s → ~7,200 block/ngày
+  # https://etherscan.io/token/0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48
+  # Tip xác minh qua ethereum-rpc.publicnode.com (25/08/2026): 25,832,487
+  - id: 1
+    start_block: 25184487 # tip - 648,000 (~90 ngày)
+    contracts:
+      - name: ERC20Token
+        address:
+          - "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48"
+
+  # BNB Smart Chain — USDC (Binance-Peg) — block time ~2s → ~43,200 block/ngày
+  # https://bscscan.com/token/0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d
+  # Tip xác minh qua bsc-dataseed.binance.org (25/08/2026): 118,007,149
+  - id: 56
+    start_block: 114119149 # tip - 3,888,000 (~90 ngày)
+    contracts:
+      - name: ERC20Token
+        address:
+          - "0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d"
+
+  # Base — USDC (native, Circle) — block time ~2s → ~43,200 block/ngày
+  # https://basescan.org/token/0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913
+  # Tip xác minh qua mainnet.base.org (25/08/2026): 50,437,419
+  - id: 8453
+    start_block: 46549419 # tip - 3,888,000 (~90 ngày)
+    contracts:
+      - name: ERC20Token
+        address:
+          - "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
